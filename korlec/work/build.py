@@ -18,7 +18,7 @@ PILOT_NO = "1033-00"
 PILOT_REF = f"images/{PILOT_NO}/{PILOT_NO}_01.png"
 EDIT_PREFIX = "참조 이미지의 인물·옷·화풍·카메라 구도를 그대로 유지하고, 아래 장면의 행동만 바꿔요. "
 CL_FIELDS = ["id", "no", "장면", "항목", "전", "후", "사유", "방식"]
-CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)]
+CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl"]
 LOG_HEAD = ["순번", "수정ID", "단원 no", "장면", "파일명", "수정항목", "수정 전", "수정 후", "사유", "방식"]
 SUM_HEAD = ["수정ID", "건수", "처리 결과", "해당 단원 수", "설명"]
 # 규칙성 항목(S7·S9·S10·R7): 파일/문서/산출물 단위 변경이라 build.py가 고정 기록으로 추가한다.
@@ -61,8 +61,11 @@ SUM_INFO = {
     "S10": ("spec.md 개정 v3 절 구 정규식을 v4 정규식으로 정정", None),
     "S11": ("1062-00 '거실 겸 주방' 9컷: 단일 개방 공간이라 허용, 수정 없음", "허용·수정 없음"),
     "S12": ("글자가 핵심인 소재 직접 지시 정리(R2와 함께)", None),
+    "N1": ("review_v5 N1: 카메라 지시 접두의 문법 어색 정리(본문 뒤 독립 문장)", None),
+    "N2": ("review_v5 N2: 바닥 컷에 누락된 카메라 지시 추가", None),
+    "N3": ("review_v5 N3: 글자 매체가 아닌 소품의 '무늬 없는' 접두 제거", None),
 }
-ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)]
+ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3"]
 
 
 def one_line(s):

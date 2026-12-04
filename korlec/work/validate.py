@@ -306,7 +306,7 @@ def check_x(V, scenes):
             bx1.append("수정내역.csv와 시트 내용 불일치")
     # 수정요약
     sm = [tuple(c.value for c in r) for r in wb["수정요약"].iter_rows()]
-    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)]
+    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3"]
     if [r[0] for r in sm[1:]] != ids:
         bx1.append("수정요약 ID 목록 불일치")
     for r in sm[1:]:
