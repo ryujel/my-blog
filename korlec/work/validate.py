@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""B validate (spec 개정 v4): V1~V14 + 전수 일치. 위반 있으면 종료코드 1."""
+"""B2 validate (spec 개정 v5): V1~V14(v5 규칙 포함) + 수정내역·changelog·JSONL edit 접두·전수 일치(X1~X3). 위반 있으면 종료코드 1."""
 import csv, json, os, re, sys
 import openpyxl
 
@@ -16,6 +16,15 @@ FORBID = ["한 위치", "해당 행동이 일어나는 장소", "장면에 실�
 LMIN, LMAX = 200, 450
 FNAME = re.compile(r"^\d{4}-\d{2}_\d{2}(_r\d+)?$")
 PLACE_BAD = re.compile(r"[가-힣](와|과) [가-힣]|후반|전반|장면|및 |또는|/")
+PLACE_DUP = re.compile(r"앞 .*[앞옆]$")          # v5: "앞 … 앞/옆" 이중 장소
+PLACE_HEADCOUNT = re.compile(r"네 사람|\d+인")     # v5: 인원 수식어 금지
+OVERSEAS_UNITS = {"1256-00"}                       # v5: place가 "해외"로 시작하는 상점 단원 예외
+ACTION_TEXTREF = re.compile(r"읽|한 줄|번호|이름|제목")  # v5: action 글자 지칭 금지
+EDIT_PREFIX = "참조 이미지의 인물·옷·화풍·카메라 구도를 그대로 유지하고, 아래 장면의 행동만 바꿔요. "
+LOG_HEAD = ("순번", "수정ID", "단원 no", "장면", "파일명", "수정항목", "수정 전", "수정 후", "사유", "방식")
+CL_FIELDS = ["id", "no", "장면", "항목", "전", "후", "사유", "방식"]
+# X2 허용 목록: (id, no, 장면, 항목) -> 사유. 같은 (no,장면,항목)의 이후 기록이 있으면 자동 허용(아래 로직), 그 밖의 예외만 여기에 기재.
+X2_ALLOW = {}
 PILOT = "1033-00"
 HEAD = ("순번", "no", "장면", "파일명", "폴더", "프롬프트", "상태", "비고")
 
@@ -31,6 +40,7 @@ def rows(path, sheet="장면표"):
 
 def main():
     V = {f"V{i}": [] for i in range(1, 15)}
+    V.update({"X1": [], "X2": [], "X3": []})
     scenes = json.load(open(SCENES, encoding="utf-8"))
     out, src = rows(TARGET), rows(SRC)
     wbt = openpyxl.load_workbook(TARGET)
@@ -47,7 +57,7 @@ def main():
                 V["V8"].append(f"행{i} 앞 4컬럼 불일치")
     if rows(TARGET, "목차") != rows(SRC, "목차"):
         V["V8"].append("목차 시트 불일치")
-    if [n for n in wbt.sheetnames if n != "생성목록"] != openpyxl.load_workbook(SRC).sheetnames:
+    if [n for n in wbt.sheetnames if n not in ("생성목록", "수정내역", "수정요약")] != openpyxl.load_workbook(SRC).sheetnames:
         V["V8"].append("시트 구성 불일치")
     if "생성목록" not in wbt.sheetnames:
         V["V8"].append("생성목록 시트 없음")
@@ -125,11 +135,21 @@ def main():
         pl = sc.get("place") or ""
         if not pl.strip():
             V["V13"].append(f"{tag} place 없음")
-        elif PLACE_BAD.search(pl):
-            V["V13"].append(f"{tag} place 복합 의심: {pl}")
+        else:
+            if PLACE_BAD.search(pl):
+                V["V13"].append(f"{tag} place 복합 의심: {pl}")
+            if PLACE_DUP.search(pl):
+                V["V13"].append(f"{tag} place 앞…앞/옆 이중 장소: {pl}")
+            if PLACE_HEADCOUNT.search(pl):
+                V["V13"].append(f"{tag} place 인원 수식어: {pl}")
+            lead = "해외" if no in OVERSEAS_UNITS else "한국"
+            if not pl.startswith(lead):
+                V["V13"].append(f"{tag} place가 '{lead}'로 시작하지 않음: {pl}")
         # V14
         if re.search(r"\d", sc["action"]) or QRE.search(sc["action"]):
             V["V14"].append(f"{tag} action 숫자/따옴표")
+        if ACTION_TEXTREF.search(sc["action"]):
+            V["V14"].append(f"{tag} action 글자 지칭 표현: {ACTION_TEXTREF.search(sc['action']).group(0)}")
         # 전체 프롬프트 숫자(고정 문구·roster 제외)
         body = p.replace(TAIL, "")
         for n in cast:
@@ -137,6 +157,7 @@ def main():
         if re.search(r"\d", body):
             V["V14"].append(f"{tag} 프롬프트 본문 숫자")
     check_v12(V["V12"], out, scenes)
+    check_x(V, scenes)
     for k, v in V.items():
         print(f"{k}: {len(v)}건")
         for x in v[:10]:
@@ -213,18 +234,148 @@ def check_v12(bad, out, scenes):
     if len(lines) != 3232:
         bad.append(f"JSONL 줄 수 {len(lines)}")
         return
-    keys = {"custom_id", "prompt", "size", "path", "mode", "ref", "pilot"}
+    keys = {"custom_id", "prompt", "size", "path", "mode", "ref", "pilot", "depends_on"}
     for r, ln in zip(body, lines):
         d = json.loads(ln)
         no, sc = r[1], r[2]
-        mode, ref, pilot = "generate", [], False
+        mode, ref, pilot, dep, prompt = "generate", [], False, [], r[5]
         if no == PILOT:
             pilot = True
             if sc != "장면1":
                 mode, ref = "edit", [f"images/{PILOT}/{PILOT}_01.png"]
-        if set(d) != keys or d["custom_id"] != r[3][:-4] or d["prompt"] != r[5] or d["size"] != "1536x1024" \
-                or d["path"] != r[4] + r[3] or d["mode"] != mode or d["ref"] != ref or d["pilot"] is not pilot:
+                dep, prompt = [f"{PILOT}_01"], EDIT_PREFIX + r[5]
+        if set(d) != keys or d["custom_id"] != r[3][:-4] or d["prompt"] != prompt or d["size"] != "1536x1024" \
+                or d["path"] != r[4] + r[3] or d["mode"] != mode or d["ref"] != ref or d["pilot"] is not pilot \
+                or d["depends_on"] != dep:
             bad.append(f"JSONL 불일치 {r[3]}")
+
+
+def cell_text(v):
+    return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+
+
+def check_x(V, scenes):
+    """X1 수정내역/요약/CSV <-> changelog, X2 changelog '후' <-> 현재 scenes, X3 JSONL edit 줄 접두."""
+    outdir = os.path.dirname(TARGET)
+    bx1, bx2, bx3 = V["X1"], V["X2"], V["X3"]
+    # changelog 로드(F, E1..E5 병합본 + 병합본과 원본 일치)
+    recs = []
+    cp = os.path.join(BASE, "work", "changelog.jsonl")
+    for i, ln in enumerate(open(cp, encoding="utf-8").read().splitlines(), 1):
+        d = json.loads(ln)
+        if list(d) != CL_FIELDS or any(d[k] is None for k in CL_FIELDS):
+            bx1.append(f"changelog.jsonl {i}줄 필드 누락/null")
+        recs.append(d)
+    srcs = []
+    for fn in ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)]:
+        srcs += [json.loads(x) for x in open(os.path.join(BASE, "work", fn), encoding="utf-8").read().splitlines()]
+    if recs[:len(srcs)] != srcs:
+        bx1.append("changelog.jsonl 앞부분이 F,E1..E5 원본과 불일치")
+    # 수정내역 시트
+    wb = openpyxl.load_workbook(TARGET)
+    if "수정내역" not in wb.sheetnames or "수정요약" not in wb.sheetnames:
+        bx1.append("수정내역/수정요약 시트 없음")
+        return
+    lg = [tuple(c.value for c in r) for r in wb["수정내역"].iter_rows()]
+    if tuple(lg[0]) != LOG_HEAD:
+        bx1.append("수정내역 헤더 불일치")
+    if len(lg) - 1 != len(recs):
+        bx1.append(f"수정내역 행 수 {len(lg)-1} != changelog {len(recs)}")
+    ws = wb["수정내역"]
+    if not (ws["A1"].font.bold and ws.freeze_panes == "A2" and ws.auto_filter.ref):
+        bx1.append("수정내역 서식(굵게/틀 고정/필터) 미적용")
+    for i, (row, d) in enumerate(zip(lg[1:], recs), 1):
+        m = re.fullmatch(r"장면(\d+)", d["장면"])
+        fn = f"{d['no']}_{int(m.group(1)):02d}.png" if m else None
+        exp = (i, d["id"], d["no"], d["장면"], fn, d["항목"], cell_text(d["전"]), cell_text(d["후"]), d["사유"], d["방식"])
+        got = tuple(None if x == "" else x for x in row)
+        if got != exp:
+            bx1.append(f"수정내역 {i}행 changelog 불일치 ({d['id']} {d['no']} {d['장면']})")
+        for x in row[6:8]:
+            if isinstance(x, str) and x[:1] in "=+-@" and x[:1] == "=":
+                bx1.append(f"수정내역 {i}행 수식 시작 문자")
+    # CSV
+    cv = os.path.join(outdir, "수정내역.csv")
+    if not os.path.exists(cv):
+        bx1.append("수정내역.csv 없음")
+    else:
+        if open(cv, "rb").read(3) != b"\xef\xbb\xbf":
+            bx1.append("수정내역.csv BOM 없음")
+        cr = list(csv.reader(open(cv, encoding="utf-8-sig", newline="")))
+        if cr != [[("" if x is None else str(x)) for x in r] for r in lg]:
+            bx1.append("수정내역.csv와 시트 내용 불일치")
+    # 수정요약
+    sm = [tuple(c.value for c in r) for r in wb["수정요약"].iter_rows()]
+    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)]
+    if [r[0] for r in sm[1:]] != ids:
+        bx1.append("수정요약 ID 목록 불일치")
+    for r in sm[1:]:
+        if r[1] != sum(1 for d in recs if d["id"] == r[0]):
+            bx1.append(f"수정요약 {r[0]} 건수 불일치")
+        if r[2] not in ("수정함", "허용·수정 없음", "별도 처리"):
+            bx1.append(f"수정요약 {r[0]} 처리 결과 값 이상")
+    # X2: 후 == 현재 scenes (컷 단위: place/props/action/cast, 단원 단위: roster)
+    last = {}
+    for i, d in enumerate(recs):
+        last[(d["no"], d["장면"], d["항목"])] = i
+    stats = {"검사": 0, "일치": 0, "후속수정으로 덮어씀(허용)": 0, "해당없음": 0}
+    for i, d in enumerate(recs):
+        it = d["항목"]
+        if it not in ("place", "props", "action", "cast", "roster"):
+            stats["해당없음"] += 1
+            continue
+        stats["검사"] += 1
+        u = scenes.get(d["no"])
+        if u is None:
+            bx2.append(f"#{i+1} {d['id']} {d['no']} 단원 없음")
+            continue
+        if it == "roster":
+            after = d["후"]
+            if isinstance(after, dict):
+                ok = all(u["roster"].get(k) == v for k, v in after.items())
+            else:  # "(삭제)": 전의 키가 사라졌는지
+                ok = isinstance(d["전"], dict) and all(k not in u["roster"] for k in d["전"])
+        else:
+            sc = u["scenes"].get(d["장면"])
+            if sc is None:
+                bx2.append(f"#{i+1} {d['id']} {d['no']} {d['장면']} 컷 없음")
+                continue
+            cur = sc[it]
+            if it in ("props", "cast") and isinstance(d["후"], str):  # E 계열은 리스트를 JSON 문자열로 기록
+                try:
+                    d = dict(d, 후=json.loads(d["후"]))
+                except ValueError:  # " / "로 이어 쓴 문자열 형식
+                    d = dict(d, 후=d["후"].split(" / "))
+            ok = (re.sub(r"\s+", " ", cur).strip() == re.sub(r"\s+", " ", d["후"]).strip()) if it in ("place", "action") else cur == d["후"]
+        if ok:
+            stats["일치"] += 1
+        elif last[(d["no"], d["장면"], it)] != i:
+            stats["후속수정으로 덮어씀(허용)"] += 1
+        elif (d["id"], d["no"], d["장면"], it) in X2_ALLOW:
+            stats["후속수정으로 덮어씀(허용)"] += 1
+        else:
+            bx2.append(f"#{i+1} {d['id']} {d['no']} {d['장면']} {it}: 후 != 현재 scenes")
+    print("X2 통계:", stats)
+    # X3: JSONL edit 줄 접두
+    lines = [json.loads(x) for x in open(os.path.join(outdir, "generation_batch.jsonl"), encoding="utf-8").read().splitlines()]
+    ne = 0
+    for d in lines:
+        if d["mode"] == "edit":
+            ne += 1
+            if not d["prompt"].startswith(EDIT_PREFIX) or d["prompt"].count(EDIT_PREFIX) != 1:
+                bx3.append(f"{d['custom_id']} edit 접두 없음/중복")
+            if d["depends_on"] != [os.path.basename(r)[:-4] for r in d["ref"]] or not d["depends_on"]:
+                bx3.append(f"{d['custom_id']} depends_on != ref")
+        else:
+            if EDIT_PREFIX in d["prompt"] or d["depends_on"] != []:
+                bx3.append(f"{d['custom_id']} generate 줄에 접두/depends_on")
+    if ne != 8:
+        bx3.append(f"edit 줄 수 {ne} != 8")
+    ids_all = {d["custom_id"] for d in lines}
+    for d in lines:
+        for dep in d["depends_on"]:
+            if dep not in ids_all:
+                bx3.append(f"{d['custom_id']} depends_on {dep} 없음")
 
 
 if __name__ == "__main__":
