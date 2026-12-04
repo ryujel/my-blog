@@ -1,6 +1,6 @@
 #!/usr/bin/env python3 -I
 """W6 validate: spec V1~V11 검사. 위반 있으면 종료코드 1."""
-import json, os, re, sys
+import csv, json, os, re, sys
 import openpyxl
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,8 +25,76 @@ def rows(path, sheet="장면표"):
     return [tuple(c.value for c in r) for r in ws.iter_rows()]
 
 
+def check_v12(bad, out, outdir):
+    """V12: 생성목록 시트·CSV·JSONL 검증."""
+    pat = re.compile(r"^\d{4}-00_\d{2}$")
+    try:
+        gl = rows(TARGET, "생성목록")
+    except KeyError:
+        bad.append("생성목록 시트 없음")
+        return
+    body = gl[1:]
+    if gl[0] != ("순번", "no", "장면", "파일명", "폴더", "프롬프트", "상태", "비고"):
+        bad.append("생성목록 헤더 불일치")
+    if len(body) != 3232:
+        bad.append(f"생성목록 행 수 {len(body)}")
+    names, per = set(), {}
+    for i, (r, s) in enumerate(zip(body, out[1:]), 1):
+        seq, no, sc, fn, folder, pr, st, memo = r
+        stem = fn[:-4] if isinstance(fn, str) and fn.endswith(".png") else str(fn)
+        if (no, sc, pr) != (s[0], s[2], s[4]) or seq != i:
+            bad.append(f"행{i} 장면표 대응 불일치")
+        if not pat.match(stem):
+            bad.append(f"{fn} 정규식 불일치")
+        if stem in names:
+            bad.append(f"{fn} 중복")
+        names.add(stem)
+        if folder != f"images/{no}/" or not stem.startswith(f"{no}_"):
+            bad.append(f"{fn} 폴더/no 불일치")
+        m = re.fullmatch(r"장면(\d+)", sc)
+        if not m or stem != f"{no}_{int(m.group(1)):02d}":
+            bad.append(f"{fn} 장면 번호 불일치")
+        if st != "대기" or memo not in (None, ""):
+            bad.append(f"{fn} 상태/비고 이상")
+        per.setdefault(no, []).append(int(stem[-2:]) if pat.match(stem) else -1)
+    for no, ns in per.items():
+        if ns != list(range(1, len(ns) + 1)):
+            bad.append(f"{no} NN 연속 아님")
+    if len(per) != 354 or len({r[4] for r in body}) != 354:
+        bad.append(f"폴더 수 {len({r[4] for r in body})}")
+    # 기존 두 시트 값 불변
+    if rows(TARGET, "목차") != rows(SRC, "목차"):
+        bad.append("목차 변경")
+    # CSV
+    cp = os.path.join(outdir, "생성목록.csv")
+    if not os.path.exists(cp):
+        bad.append("CSV 없음")
+    else:
+        if open(cp, "rb").read(3) != b"\xef\xbb\xbf":
+            bad.append("CSV BOM 없음")
+        cr = list(csv.reader(open(cp, encoding="utf-8-sig", newline="")))
+        if len(cr) - 1 != 3232:
+            bad.append(f"CSV 행 수 {len(cr)-1}")
+        elif [[str(x) if x is not None else "" for x in r] for r in gl] != cr:
+            bad.append("CSV와 시트 내용 불일치")
+    # JSONL
+    jp = os.path.join(outdir, "generation_batch.jsonl")
+    if not os.path.exists(jp):
+        bad.append("JSONL 없음")
+    else:
+        lines = open(jp, encoding="utf-8").read().splitlines()
+        if len(lines) != 3232:
+            bad.append(f"JSONL 줄 수 {len(lines)}")
+        else:
+            for r, ln in zip(body, lines):
+                d = json.loads(ln)
+                if set(d) != {"custom_id", "prompt", "size", "path"} or d["custom_id"] != r[3][:-4] \
+                        or d["prompt"] != r[5] or d["size"] != "1536x1024" or d["path"] != r[4] + r[3]:
+                    bad.append(f"JSONL 불일치 {r[3]}")
+
+
 def main():
-    V = {f"V{i}": [] for i in range(1, 12)}
+    V = {f"V{i}": [] for i in range(1, 13)}
     cards = json.load(open(CARDS, encoding="utf-8"))
     out = rows(TARGET)
     src = rows(SRC)
@@ -43,7 +111,8 @@ def main():
         V["V8"].append("원본과 행 수 다름")
     if rows(TARGET, "목차") != rows(SRC, "목차"):
         V["V8"].append("목차 시트 불일치")
-    if openpyxl.load_workbook(TARGET).sheetnames != openpyxl.load_workbook(SRC).sheetnames:
+    tn = openpyxl.load_workbook(TARGET).sheetnames
+    if [n for n in tn if n != "생성목록"] != openpyxl.load_workbook(SRC).sheetnames:
         V["V8"].append("시트 구성 불일치")
 
     seen = {}
@@ -126,6 +195,7 @@ def main():
         # V11
         if re.search("[" + re.escape(QUOTES) + "]", p):
             V["V11"].append(tag)
+    check_v12(V["V12"], out, os.path.dirname(TARGET))
     for k, v in V.items():
         print(f"{k}: {len(v)}건")
         for x in v[:10]:

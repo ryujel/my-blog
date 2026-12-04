@@ -1,6 +1,6 @@
 #!/usr/bin/env python3 -I
 """W6 build: cards_W1~W5 병합 -> cards.json, 원본 복사 후 이미지프롬프트만 교체."""
-import json, os, re, sys
+import csv, json, os, re, sys
 import openpyxl
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,8 +46,12 @@ def merge_cards():
     if len(merged) != 354:
         sys.exit(f"오류: 카드 수 {len(merged)} != 354")
     merged = dict(sorted(merged.items()))
-    with open(os.path.join(WORK, "cards.json"), "w", encoding="utf-8") as f:
-        json.dump(merged, f, ensure_ascii=False, indent=1)
+    path = os.path.join(WORK, "cards.json")
+    text = json.dumps(merged, ensure_ascii=False, indent=1)
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+    if old != text:  # 내용이 같으면 다시 쓰지 않음
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
     return merged
 
 
@@ -69,6 +73,32 @@ def assemble(card, scene, content, first):
     return re.sub(r"\.{2,}", ".", text)
 
 
+def write_generation(wb, gen):
+    """생성목록 시트·CSV·JSONL 생성 (spec 개정 v3)."""
+    head = ["순번", "no", "장면", "파일명", "폴더", "프롬프트", "상태", "비고"]
+    recs = [[i, no, sc, fn, folder, p, "대기", ""] for i, no, sc, fn, folder, p in gen]
+    if "생성목록" in wb.sheetnames:
+        del wb["생성목록"]
+    ws = wb.create_sheet("생성목록")
+    ws.append(head)
+    for r in recs:
+        ws.append(r)
+    for col, w in zip("ABCDEFGH", [8, 10, 8, 20, 20, 80, 8, 20]):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A2"
+    outdir = os.path.dirname(OUT)
+    os.makedirs(outdir, exist_ok=True)
+    with open(os.path.join(outdir, "생성목록.csv"), "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(head)
+        w.writerows(recs)
+    with open(os.path.join(outdir, "generation_batch.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+        for r in recs:
+            cid = r[3][:-4]
+            f.write(json.dumps({"custom_id": cid, "prompt": r[5], "size": "1536x1024",
+                                "path": r[4] + r[3]}, ensure_ascii=False) + "\n")
+
+
 def main():
     cards = merge_cards()
     wb = openpyxl.load_workbook(SRC)
@@ -76,12 +106,19 @@ def main():
     hdr = [c.value for c in ws[1]]
     assert hdr == ["no", "소제목", "장면", "내용", "이미지프롬프트"], hdr
     n = 0
+    gen = []
     for row in ws.iter_rows(min_row=2):
         no, _, scene, content = (row[0].value, row[1].value, row[2].value, row[3].value)
         if no not in cards:
             sys.exit(f"오류: 카드 없음 {no}")
         row[4].value = assemble(cards[no], scene, content, scene == "장면1")
         n += 1
+        m = re.fullmatch(r"장면(\d+)", scene)
+        if not m:
+            sys.exit(f"오류: 장면 형식 {no} {scene}")
+        name = f"{no}_{int(m.group(1)):02d}"
+        gen.append((n, no, scene, name + ".png", f"images/{no}/", row[4].value))
+    write_generation(wb, gen)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     wb.save(OUT)
     print(f"cards.json 354개, 행 {n}개 교체 -> {OUT}")
