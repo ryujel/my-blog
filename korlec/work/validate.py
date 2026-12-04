@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""B2 validate (spec 개정 v5): V1~V14(v5 규칙 포함) + 수정내역·changelog·JSONL edit 접두·전수 일치(X1~X3). 위반 있으면 종료코드 1."""
+"""B3 validate (spec 개정 v6): V1~V14(v6 크롭 문구 상단 17%·하단 25%) + 수정내역·changelog(F,E1~E5,G,H)·JSONL edit 접두(X1~X3) + 장면 ID·경로 전수 대조(XREF). 위반 있으면 종료코드 1."""
 import csv, json, os, re, sys
 import openpyxl
 
@@ -10,7 +10,7 @@ SCENES = os.path.join(BASE, "work", "scenes.json")
 QRE = re.compile("[“”\"'‘’]")
 TAIL = ("가로 16:9, 따뜻한 수채화풍 생활한국어 교재 삽화, 깨끗한 윤곽, 글자·말풍선·워터마크 없는 그림이에요. "
         "종이·화면·간판·표지판은 무늬 없는 빈 면으로 그려요. "
-        "한 장면만, 핵심 행동은 화면 중앙에 두고 상단 10%와 하단 25%에는 중요한 인물·소품을 두지 않고 배경만 이어지게 해요.")
+        "한 장면만, 핵심 행동은 화면 중앙에 두고 상단 17%와 하단 25%에는 중요한 인물·소품을 두지 않고 배경만 이어지게 해요.")
 SKEL = re.compile(r"^장소: (?P<place>.+?)\. 등장인물: (?P<cast>.+?)\. 소품: (?P<props>.+?)\. 장면: (?P<action>.+?\.) (?P<tail>가로 16:9.*)$")
 FORBID = ["한 위치", "해당 행동이 일어나는 장소", "장면에 실제로 필요한 소품", "배경과 소품은", "앞 장면"]
 LMIN, LMAX = 200, 450
@@ -40,7 +40,7 @@ def rows(path, sheet="장면표"):
 
 def main():
     V = {f"V{i}": [] for i in range(1, 15)}
-    V.update({"X1": [], "X2": [], "X3": []})
+    V.update({"X1": [], "X2": [], "X3": [], "XREF": []})
     scenes = json.load(open(SCENES, encoding="utf-8"))
     out, src = rows(TARGET), rows(SRC)
     wbt = openpyxl.load_workbook(TARGET)
@@ -77,7 +77,7 @@ def main():
             continue
         act = norm_action(sc["action"])
         # V1
-        for k in ["16:9", "글자·말풍선·워터마크 없는", "상단 10%", "하단 25%"]:
+        for k in ["16:9", "글자·말풍선·워터마크 없는", "상단 17%", "하단 25%"]:
             if k not in p:
                 V["V1"].append(f"{tag} '{k}' 없음")
         # V2
@@ -158,6 +158,7 @@ def main():
             V["V14"].append(f"{tag} 프롬프트 본문 숫자")
     check_v12(V["V12"], out, scenes)
     check_x(V, scenes)
+    check_xref(V["XREF"], out)
     for k, v in V.items():
         print(f"{k}: {len(v)}건")
         for x in v[:10]:
@@ -267,10 +268,10 @@ def check_x(V, scenes):
             bx1.append(f"changelog.jsonl {i}줄 필드 누락/null")
         recs.append(d)
     srcs = []
-    for fn in ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)]:
+    for fn in ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl"]:
         srcs += [json.loads(x) for x in open(os.path.join(BASE, "work", fn), encoding="utf-8").read().splitlines()]
     if recs[:len(srcs)] != srcs:
-        bx1.append("changelog.jsonl 앞부분이 F,E1..E5 원본과 불일치")
+        bx1.append("changelog.jsonl 앞부분이 F,E1..E5,G,H 원본과 불일치")
     # 수정내역 시트
     wb = openpyxl.load_workbook(TARGET)
     if "수정내역" not in wb.sheetnames or "수정요약" not in wb.sheetnames:
@@ -306,7 +307,7 @@ def check_x(V, scenes):
             bx1.append("수정내역.csv와 시트 내용 불일치")
     # 수정요약
     sm = [tuple(c.value for c in r) for r in wb["수정요약"].iter_rows()]
-    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3"]
+    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4"]
     if [r[0] for r in sm[1:]] != ids:
         bx1.append("수정요약 ID 목록 불일치")
     for r in sm[1:]:
@@ -333,6 +334,8 @@ def check_x(V, scenes):
             after = d["후"]
             if isinstance(after, dict):
                 ok = all(u["roster"].get(k) == v for k, v in after.items())
+            elif d["전"] == "(없음)":  # H 계열: 신규 roster 인물을 값 문자열로 기록
+                ok = d["후"] in u["roster"].values()
             else:  # "(삭제)": 전의 키가 사라졌는지
                 ok = isinstance(d["전"], dict) and all(k not in u["roster"] for k in d["전"])
         else:
@@ -376,6 +379,44 @@ def check_x(V, scenes):
         for dep in d["depends_on"]:
             if dep not in ids_all:
                 bx3.append(f"{d['custom_id']} depends_on {dep} 없음")
+
+
+def check_xref(bad, out):
+    """장면표 <-> 생성목록 시트 <-> CSV <-> JSONL(custom_id, path) 장면 ID·파일 경로(+프롬프트) 전수 대조."""
+    outdir = os.path.dirname(TARGET)
+    exp = []
+    for r in out[1:]:
+        m = re.fullmatch(r"장면(\d+)", r[2])
+        sid = f"{r[0]}_{int(m.group(1)):02d}" if m else f"?{r[0]}_{r[2]}"
+        exp.append((sid, f"images/{r[0]}/{sid}.png", r[4]))
+    try:
+        gl = rows(TARGET, "생성목록")[1:]
+    except KeyError:
+        bad.append("생성목록 시트 없음")
+        return
+    cr = list(csv.reader(open(os.path.join(outdir, "생성목록.csv"), encoding="utf-8-sig", newline="")))[1:]
+    jl = [json.loads(x) for x in open(os.path.join(outdir, "generation_batch.jsonl"), encoding="utf-8").read().splitlines()]
+    n = len(exp)
+    if not (len(gl) == len(cr) == len(jl) == n == 3232):
+        bad.append(f"행 수 장면표 {n} 시트 {len(gl)} CSV {len(cr)} JSONL {len(jl)}")
+        return
+    ok = {"시트": 0, "CSV": 0, "JSONL": 0}
+    for i, (sid, path, prm) in enumerate(exp):
+        g, c, j = gl[i], cr[i], jl[i]
+        if (g[3][:-4], g[4] + g[3], g[5]) == (sid, path, prm):
+            ok["시트"] += 1
+        else:
+            bad.append(f"시트 {sid}")
+        if (c[3][:-4], c[4] + c[3], c[5]) == (sid, path, prm):
+            ok["CSV"] += 1
+        else:
+            bad.append(f"CSV {sid}")
+        pj = j["prompt"][len(EDIT_PREFIX):] if j["mode"] == "edit" and j["prompt"].startswith(EDIT_PREFIX) else j["prompt"]
+        if (j["custom_id"], j["path"], pj) == (sid, path, prm):
+            ok["JSONL"] += 1
+        else:
+            bad.append(f"JSONL {sid}")
+    print(f"XREF 전수 대조(장면 ID·경로·프롬프트) 일치: 시트 {ok['시트']}/{n}, CSV {ok['CSV']}/{n}, JSONL {ok['JSONL']}/{n}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""B2 build (spec 개정 v5): scenes_S1~S10 병합 -> scenes.json, changelog 병합, 장면표 이미지프롬프트 교체,
+"""B3 build (spec 개정 v6): scenes_S1~S10 병합 -> scenes.json, changelog 병합, 장면표 이미지프롬프트 교체,
 생성목록·수정내역·수정요약 시트, CSV, JSONL(edit 줄 접두·depends_on), diff_summary.md 일괄 생성."""
 import csv, json, os, re, sys
 import openpyxl
@@ -13,12 +13,12 @@ OUT = os.path.join(OUTDIR, "korlec_354_v2.xlsx")
 HEAD = ["순번", "no", "장면", "파일명", "폴더", "프롬프트", "상태", "비고"]
 TAIL = ("가로 16:9, 따뜻한 수채화풍 생활한국어 교재 삽화, 깨끗한 윤곽, 글자·말풍선·워터마크 없는 그림이에요. "
         "종이·화면·간판·표지판은 무늬 없는 빈 면으로 그려요. "
-        "한 장면만, 핵심 행동은 화면 중앙에 두고 상단 10%와 하단 25%에는 중요한 인물·소품을 두지 않고 배경만 이어지게 해요.")
+        "한 장면만, 핵심 행동은 화면 중앙에 두고 상단 17%와 하단 25%에는 중요한 인물·소품을 두지 않고 배경만 이어지게 해요.")
 PILOT_NO = "1033-00"
 PILOT_REF = f"images/{PILOT_NO}/{PILOT_NO}_01.png"
 EDIT_PREFIX = "참조 이미지의 인물·옷·화풍·카메라 구도를 그대로 유지하고, 아래 장면의 행동만 바꿔요. "
 CL_FIELDS = ["id", "no", "장면", "항목", "전", "후", "사유", "방식"]
-CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl"]
+CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl"]
 LOG_HEAD = ["순번", "수정ID", "단원 no", "장면", "파일명", "수정항목", "수정 전", "수정 후", "사유", "방식"]
 SUM_HEAD = ["수정ID", "건수", "처리 결과", "해당 단원 수", "설명"]
 # 규칙성 항목(S7·S9·S10·R7): 파일/문서/산출물 단위 변경이라 build.py가 고정 기록으로 추가한다.
@@ -39,6 +39,9 @@ EXTRA_LOG = [
      "전": "out/korlec_그림생성패키지_v4.zip(재조립 전 산출물) 존재",
      "후": "out/에 구버전 zip 없음(삭제함, 새 zip은 사용자가 별도 생성)",
      "사유": "구 프롬프트로 이미지가 생성되는 오배포 방지(사용자 승인 후 삭제)", "방식": "수동"},
+    {"id": "U4", "no": "(공통)", "장면": "전체", "항목": "template",
+     "전": "상단 10%와 하단 25%", "후": "상단 17%와 하단 25%",
+     "사유": "원본 1536x1024를 중앙 1536x864로 자르면 위·아래 80px가 잘려, 최종 상단 10%에 해당하는 원본 영역은 약 17%", "방식": "자동"},
 ]
 SUM_INFO = {
     "R1": ("place의 인원 수 표현 제거(1093·1096-00)", None),
@@ -64,8 +67,12 @@ SUM_INFO = {
     "N1": ("review_v5 N1: 카메라 지시 접두의 문법 어색 정리(본문 뒤 독립 문장)", None),
     "N2": ("review_v5 N2: 바닥 컷에 누락된 카메라 지시 추가", None),
     "N3": ("review_v5 N3: 글자 매체가 아닌 소품의 '무늬 없는' 접두 제거", None),
+    "U1": ("1004-00 샤워 컷(장면3~6) 재작성: 장면3 샤워기 물줄기·머리·어깨 중심, 이후 샤워 흐름", None),
+    "U2": ("1339-00 장면3·1340-00 장면5 주문 컷에 주문 받는 직원 추가(roster·cast·props·action)", None),
+    "U3": ("1033-00 손 씻기 장면1·8 구분(물 나오기 시작/물줄기 멈춤), 9컷 props의 비누 펌프·수건 위치 고정", None),
+    "U4": ("상·하 여백 기준 변경: 프롬프트 고정 문구를 원본 상단 17%·하단 25%로(최종 상단 10%·하단 20%에 대응)", None),
 }
-ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3"]
+ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4"]
 
 
 def one_line(s):
@@ -191,8 +198,8 @@ def write_csv(path, head, rows):
 
 def write_diff_summary(recs, rows):
     cnt = {i: sum(1 for r in recs if r["id"] == i) for i in ID_ORDER}
-    L = ["# diff_summary: v4 -> v5 (review_v4 R1~R8, S1~S12 전수 반영)", "",
-         f"기준: 전 = v4 산출물(`work/scenes_S*.json` 수정 전), 후 = 이번 재조립(개정 v5). 원본 `source/korlec_354.xlsx`와 `내용`·목차·앞 4컬럼은 불변. 수정내역 {len(recs)}줄(`work/changelog.jsonl`, 엑셀 `수정내역` 시트, `out/수정내역.csv`).", "",
+    L = ["# diff_summary: v5 -> v6 (U1~U4 포함, v5 R/S/N 항목 누적)", "",
+         f"기준: 누적 수정 이력. 이번 v6 변경은 U1~U4(전 = v5 산출물, 후 = 개정 v6 재조립). 원본 `source/korlec_354.xlsx`와 `내용`·목차·앞 4컬럼은 불변. 수정내역 {len(recs)}줄(`work/changelog.jsonl`, 엑셀 `수정내역` 시트, `out/수정내역.csv`).", "",
          "## 1. ID별 건수", "", "| 수정ID | 건수 | 처리 결과 | 해당 단원 수 | 설명 |", "|---|---|---|---|---|"]
     for r in summary_rows(recs):
         L.append("| " + " | ".join(str(x) for x in r) + " |")
@@ -213,7 +220,8 @@ def write_diff_summary(recs, rows):
               f"- 전: {r[6]}", f"- 후: {r[7]}", f"- 사유: {r[8]}", ""]
     L += ["## 3. 규칙성 항목", "",
           "- S7: `generation_batch.jsonl`의 edit 줄(1033-00 장면2~9) prompt 앞에 접두를 붙이고 `depends_on` 필드 추가. 엑셀·CSV 프롬프트는 그대로.",
-          "- S9: `work/postprocess.py --check`가 상단 10%·하단 20%를 모두 보고.",
+          "- S9: `work/postprocess.py --check`가 상단·하단을 모두 보고(v6: 원본 상단 17%·하단 25%, 최종 상단 10%·하단 20%).",
+          "- U4: 프롬프트 고정 문구 \"상단 10%와 하단 25%\" -> \"상단 17%와 하단 25%\"(전 컷 공통, `postprocess.py --check` 기준 동기화).",
           "- S10: `spec.md` 개정 v3 절 정규식을 v4 정규식으로 정정.",
           "- R7: `out/`의 구버전 zip 삭제(새 zip은 사용자가 별도 생성).", ""]
     with open(os.path.join(OUTDIR, "diff_summary.md"), "w", encoding="utf-8") as f:
