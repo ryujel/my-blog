@@ -18,7 +18,7 @@ PILOT_NO = "1033-00"
 PILOT_REF = f"images/{PILOT_NO}/LifeStory-{PILOT_NO}-F01.webp"
 EDIT_PREFIX = "참조 이미지의 인물·옷·화풍·카메라 구도를 그대로 유지하고, 아래 장면의 행동만 바꿔요. "
 CL_FIELDS = ["id", "no", "장면", "항목", "전", "후", "사유", "방식"]
-CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl", "changelog_K.jsonl"] + [f"changelog_D{i}.jsonl" for i in range(1, 6)] + ["changelog_I1.jsonl"]
+CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl", "changelog_K.jsonl"] + [f"changelog_D{i}.jsonl" for i in range(1, 6)] + ["changelog_I1.jsonl", "changelog_I2.jsonl"]
 LOG_HEAD = ["순번", "수정ID", "단원 no", "장면", "파일명", "수정항목", "수정 전", "수정 후", "사유", "방식"]
 SUM_HEAD = ["수정ID", "건수", "처리 결과", "해당 단원 수", "설명"]
 # 규칙성 항목(S7·S9·S10·R7): 파일/문서/산출물 단위 변경이라 build.py가 고정 기록으로 추가한다.
@@ -75,9 +75,10 @@ SUM_INFO = {
     "W3": ("v6 리뷰 사소: 1340-00 장면5 U2 기록 중 전=후 줄은 무변경 기록이었음을 정정", None),
     "D1": ("컷 간 차별화: 같은 단원에서 그림·내용이 비슷한 컷의 action·props를 자세·구도·소품 상태가 보이게 다르게 수정", None),
     "I1": ("GPT v7 이미지 프롬프트 검수 반영: 휴대전화 화면·글자 소품 표면 지정(C6·C7), 1033-00 설비 고정, 개별 장면 수정(C2·C4·C10 등)", None),
+    "I2": ("GPT v7.1 반영확인 이의 수용: 지도를 보는 휴대전화 화면 지정·별도 지도 소품 합침, 개별 컷 12건 재수정", None),
     "U4": ("상·하 여백 기준 변경: 프롬프트 고정 문구를 원본 상단 17%·하단 25%로(최종 상단 10%·하단 20%에 대응)", None),
 }
-ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4", "W1", "W2", "W3", "D1", "I1"]
+ID_ORDER = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4", "W1", "W2", "W3", "D1", "I1", "I2"]
 
 
 def one_line(s):
