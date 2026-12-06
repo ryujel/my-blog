@@ -14,7 +14,7 @@ TAIL = ("가로 16:9, 따뜻한 수채화풍 생활한국어 교재 삽화, 깨�
 SKEL = re.compile(r"^장소: (?P<place>.+?)\. 등장인물: (?P<cast>.+?)\. 소품: (?P<props>.+?)\. 장면: (?P<action>.+?\.) (?P<tail>가로 16:9.*)$")
 FORBID = ["한 위치", "해당 행동이 일어나는 장소", "장면에 실제로 필요한 소품", "배경과 소품은", "앞 장면"]
 LMIN, LMAX = 200, 450
-FNAME = re.compile(r"^\d{4}-\d{2}_\d{2}(_r\d+)?$")
+FNAME = re.compile(r"^LifeStory-\d{4}-\d{2}-F\d{2}(_r\d+)?$")
 PLACE_BAD = re.compile(r"[가-힣](와|과) [가-힣]|후반|전반|장면|및 |또는|/")
 PLACE_DUP = re.compile(r"앞 .*[앞옆]$")          # v5: "앞 … 앞/옆" 이중 장소
 PLACE_HEADCOUNT = re.compile(r"네 사람|\d+인")     # v5: 인원 수식어 금지
@@ -201,10 +201,10 @@ def check_v12(bad, out, scenes):
         if stem in names:
             bad.append(f"{fn} 중복")
         names.add(stem)
-        if folder != f"images/{no}/" or not stem.startswith(f"{no}_"):
+        if folder != f"images/{no}/" or not stem.startswith(f"LifeStory-{no}-F"):
             bad.append(f"{fn} 폴더/no 불일치")
         m = re.fullmatch(r"장면(\d+)", sc)
-        if not m or stem != f"{no}_{int(m.group(1)):02d}":
+        if not m or stem != f"LifeStory-{no}-F{int(m.group(1)):02d}":
             bad.append(f"{fn} 장면 번호 불일치")
         if st != "대기" or memo not in (None, ""):
             bad.append(f"{fn} 상태/비고 이상")
@@ -243,8 +243,8 @@ def check_v12(bad, out, scenes):
         if no == PILOT:
             pilot = True
             if sc != "장면1":
-                mode, ref = "edit", [f"images/{PILOT}/{PILOT}_01.webp"]
-                dep, prompt = [f"{PILOT}_01"], EDIT_PREFIX + r[5]
+                mode, ref = "edit", [f"images/{PILOT}/LifeStory-{PILOT}-F01.webp"]
+                dep, prompt = [f"LifeStory-{PILOT}-F01"], EDIT_PREFIX + r[5]
         if set(d) != keys or d["custom_id"] != r[3][:-5] or d["prompt"] != prompt or d["size"] != "1536x1024" \
                 or d["path"] != r[4] + r[3] or d["mode"] != mode or d["ref"] != ref or d["pilot"] is not pilot \
                 or d["depends_on"] != dep:
@@ -287,7 +287,7 @@ def check_x(V, scenes):
         bx1.append("수정내역 서식(굵게/틀 고정/필터) 미적용")
     for i, (row, d) in enumerate(zip(lg[1:], recs), 1):
         m = re.fullmatch(r"장면(\d+)", d["장면"])
-        fn = f"{d['no']}_{int(m.group(1)):02d}.webp" if m else None
+        fn = f"LifeStory-{d['no']}-F{int(m.group(1)):02d}.webp" if m else None
         exp = (i, d["id"], d["no"], d["장면"], fn, d["항목"], cell_text(d["전"]), cell_text(d["후"]), d["사유"], d["방식"])
         got = tuple(None if x == "" else x for x in row)
         if got != exp:
@@ -387,7 +387,7 @@ def check_xref(bad, out):
     exp = []
     for r in out[1:]:
         m = re.fullmatch(r"장면(\d+)", r[2])
-        sid = f"{r[0]}_{int(m.group(1)):02d}" if m else f"?{r[0]}_{r[2]}"
+        sid = f"LifeStory-{r[0]}-F{int(m.group(1)):02d}" if m else f"?{r[0]}_{r[2]}"
         exp.append((sid, f"images/{r[0]}/{sid}.webp", r[4]))
     try:
         gl = rows(TARGET, "생성목록")[1:]

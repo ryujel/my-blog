@@ -15,7 +15,7 @@ TAIL = ("가로 16:9, 따뜻한 수채화풍 생활한국어 교재 삽화, 깨�
         "종이·화면·간판·표지판은 무늬 없는 빈 면으로 그려요. "
         "한 장면만, 핵심 행동은 화면 중앙에 두고 상단 17%와 하단 25%에는 중요한 인물·소품을 두지 않고 배경만 이어지게 해요.")
 PILOT_NO = "1033-00"
-PILOT_REF = f"images/{PILOT_NO}/{PILOT_NO}_01.webp"
+PILOT_REF = f"images/{PILOT_NO}/LifeStory-{PILOT_NO}-F01.webp"
 EDIT_PREFIX = "참조 이미지의 인물·옷·화풍·카메라 구도를 그대로 유지하고, 아래 장면의 행동만 바꿔요. "
 CL_FIELDS = ["id", "no", "장면", "항목", "전", "후", "사유", "방식"]
 CL_FILES = ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl", "changelog_K.jsonl"] + [f"changelog_D{i}.jsonl" for i in range(1, 6)]
@@ -163,7 +163,7 @@ def log_rows(recs):
     rows = []
     for i, r in enumerate(recs, 1):
         m = re.fullmatch(r"장면(\d+)", r["장면"])
-        fn = f"{r['no']}_{int(m.group(1)):02d}.webp" if m else ""
+        fn = f"LifeStory-{r['no']}-F{int(m.group(1)):02d}.webp" if m else ""
         rows.append([i, r["id"], r["no"], r["장면"], fn, r["항목"], cell(r["전"]), cell(r["후"]), r["사유"], r["방식"]])
     return rows
 
@@ -243,7 +243,7 @@ def main():
         p = make_prompt(scenes[no], scenes[no]["scenes"][scene])
         row[4].value = p
         num = int(re.fullmatch(r"장면(\d+)", scene).group(1))
-        recs.append([n, no, scene, f"{no}_{num:02d}.webp", f"images/{no}/", p, "대기", ""])
+        recs.append([n, no, scene, f"LifeStory-{no}-F{num:02d}.webp", f"images/{no}/", p, "대기", ""])
     if "생성목록" in wb.sheetnames:
         del wb["생성목록"]
     g = wb.create_sheet("생성목록")
