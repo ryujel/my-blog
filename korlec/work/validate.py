@@ -193,7 +193,7 @@ def check_v12(bad, out, scenes):
     names, per = set(), {}
     for i, (r, s) in enumerate(zip(body, out[1:]), 1):
         seq, no, sc, fn, folder, pr, st, memo = r
-        stem = fn[:-4] if isinstance(fn, str) and fn.endswith(".png") else str(fn)
+        stem = fn[:-5] if isinstance(fn, str) and fn.endswith(".webp") else str(fn)
         if (no, sc, pr) != (s[0], s[2], s[4]) or seq != i:
             bad.append(f"행{i} 장면표 대응 불일치")
         if not FNAME.match(stem):
@@ -243,9 +243,9 @@ def check_v12(bad, out, scenes):
         if no == PILOT:
             pilot = True
             if sc != "장면1":
-                mode, ref = "edit", [f"images/{PILOT}/{PILOT}_01.png"]
+                mode, ref = "edit", [f"images/{PILOT}/{PILOT}_01.webp"]
                 dep, prompt = [f"{PILOT}_01"], EDIT_PREFIX + r[5]
-        if set(d) != keys or d["custom_id"] != r[3][:-4] or d["prompt"] != prompt or d["size"] != "1536x1024" \
+        if set(d) != keys or d["custom_id"] != r[3][:-5] or d["prompt"] != prompt or d["size"] != "1536x1024" \
                 or d["path"] != r[4] + r[3] or d["mode"] != mode or d["ref"] != ref or d["pilot"] is not pilot \
                 or d["depends_on"] != dep:
             bad.append(f"JSONL 불일치 {r[3]}")
@@ -287,7 +287,7 @@ def check_x(V, scenes):
         bx1.append("수정내역 서식(굵게/틀 고정/필터) 미적용")
     for i, (row, d) in enumerate(zip(lg[1:], recs), 1):
         m = re.fullmatch(r"장면(\d+)", d["장면"])
-        fn = f"{d['no']}_{int(m.group(1)):02d}.png" if m else None
+        fn = f"{d['no']}_{int(m.group(1)):02d}.webp" if m else None
         exp = (i, d["id"], d["no"], d["장면"], fn, d["항목"], cell_text(d["전"]), cell_text(d["후"]), d["사유"], d["방식"])
         got = tuple(None if x == "" else x for x in row)
         if got != exp:
@@ -367,7 +367,7 @@ def check_x(V, scenes):
             ne += 1
             if not d["prompt"].startswith(EDIT_PREFIX) or d["prompt"].count(EDIT_PREFIX) != 1:
                 bx3.append(f"{d['custom_id']} edit 접두 없음/중복")
-            if d["depends_on"] != [os.path.basename(r)[:-4] for r in d["ref"]] or not d["depends_on"]:
+            if d["depends_on"] != [os.path.basename(r)[:-5] for r in d["ref"]] or not d["depends_on"]:
                 bx3.append(f"{d['custom_id']} depends_on != ref")
         else:
             if EDIT_PREFIX in d["prompt"] or d["depends_on"] != []:
@@ -388,7 +388,7 @@ def check_xref(bad, out):
     for r in out[1:]:
         m = re.fullmatch(r"장면(\d+)", r[2])
         sid = f"{r[0]}_{int(m.group(1)):02d}" if m else f"?{r[0]}_{r[2]}"
-        exp.append((sid, f"images/{r[0]}/{sid}.png", r[4]))
+        exp.append((sid, f"images/{r[0]}/{sid}.webp", r[4]))
     try:
         gl = rows(TARGET, "생성목록")[1:]
     except KeyError:
@@ -403,11 +403,11 @@ def check_xref(bad, out):
     ok = {"시트": 0, "CSV": 0, "JSONL": 0}
     for i, (sid, path, prm) in enumerate(exp):
         g, c, j = gl[i], cr[i], jl[i]
-        if (g[3][:-4], g[4] + g[3], g[5]) == (sid, path, prm):
+        if (g[3][:-5], g[4] + g[3], g[5]) == (sid, path, prm):
             ok["시트"] += 1
         else:
             bad.append(f"시트 {sid}")
-        if (c[3][:-4], c[4] + c[3], c[5]) == (sid, path, prm):
+        if (c[3][:-5], c[4] + c[3], c[5]) == (sid, path, prm):
             ok["CSV"] += 1
         else:
             bad.append(f"CSV {sid}")
