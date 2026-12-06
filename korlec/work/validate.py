@@ -268,7 +268,7 @@ def check_x(V, scenes):
             bx1.append(f"changelog.jsonl {i}줄 필드 누락/null")
         recs.append(d)
     srcs = []
-    for fn in ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl", "changelog_K.jsonl"] + [f"changelog_D{i}.jsonl" for i in range(1, 6)] + ["changelog_I1.jsonl", "changelog_I2.jsonl"]:
+    for fn in ["changelog_F.jsonl"] + [f"changelog_E{i}.jsonl" for i in range(1, 6)] + ["changelog_G.jsonl", "changelog_H.jsonl", "changelog_K.jsonl"] + [f"changelog_D{i}.jsonl" for i in range(1, 6)] + ["changelog_I1.jsonl", "changelog_I2.jsonl", "changelog_I3.jsonl"]:
         srcs += [json.loads(x) for x in open(os.path.join(BASE, "work", fn), encoding="utf-8").read().splitlines()]
     if recs[:len(srcs)] != srcs:
         bx1.append("changelog.jsonl 앞부분이 F,E1..E5,G,H 원본과 불일치")
@@ -307,7 +307,7 @@ def check_x(V, scenes):
             bx1.append("수정내역.csv와 시트 내용 불일치")
     # 수정요약
     sm = [tuple(c.value for c in r) for r in wb["수정요약"].iter_rows()]
-    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4", "W1", "W2", "W3", "D1", "I1", "I2"]
+    ids = [f"R{i}" for i in range(1, 9)] + [f"S{i}" for i in range(1, 13)] + ["N1", "N2", "N3", "U1", "U2", "U3", "U4", "W1", "W2", "W3", "D1", "I1", "I2", "I3"]
     if [r[0] for r in sm[1:]] != ids:
         bx1.append("수정요약 ID 목록 불일치")
     for r in sm[1:]:
