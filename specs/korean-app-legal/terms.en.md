@@ -12,7 +12,7 @@ Effective date: [EFFECTIVE_DATE]
 ## Article 2 (Effect and Changes of the Terms)
 1. These Terms take effect when they are posted in the Service or on its web page.
 2. The Operator may change these Terms within the limits of applicable law. Changes will be announced at least 7 days before they take effect, or at least 30 days before if they are unfavorable to members.
-3. A member who does not accept a change may close their account before it takes effect. Continuing to use the Service after that date means you accept the change.
+3. A significant change that is unfavorable to members takes effect only with the member's separate consent. For minor changes, we will give notice, and continuing to use the Service after the effective date means you accept the change. A member who does not accept a change may close their account before it takes effect.
 
 ## Article 3 (Membership and Accounts)
 1. You can sign up with an email address or a Google account. You must agree to these Terms and the Privacy Policy when you sign up.
@@ -28,22 +28,27 @@ Effective date: [EFFECTIVE_DATE]
 
 ## Article 5 (Microphone Use)
 1. The Service uses your microphone only for pronunciation evaluation and speech recognition.
-2. The Operator does not record or store your voice, and there is no playback feature. Your voice is processed only while a recognition result is being produced, by the speech recognition provider [SPEECH_PROVIDER]. See the Privacy Policy for details.
+2. For pronunciation evaluation and speech recognition, your voice is sent to [SPEECH_PROVIDER] and processed for recognition. The Operator does not store your voice, and the provider's processing and retention follow that provider's policies. There is no playback feature. See the Privacy Policy for details.
 3. If you do not allow microphone access, pronunciation evaluation and speech recognition will not be available. The rest of the Service still works.
 
 ## Article 6 (Paid Subscriptions and Payment)
 1. The price, billing period, and what is included in a paid subscription are shown in the Service before you pay.
 2. Payment is made on the website. Polar acts as the Merchant of Record and handles payment processing, sales, and taxes. Payment, tax, and receipt matters follow Polar's policies. The Operator does not store your card details.
-3. A paid subscription renews automatically at the same price for each billing period until you cancel. The next billing date and amount are shown before you pay and before each renewal.
+3. A paid subscription renews automatically at the same price (except for price changes under paragraph 6) for each billing period until you cancel. The next billing date and amount are shown before you pay and before each renewal.
 4. You can cancel before the next billing date. You can cancel from the subscription settings in the Service or on the subscription management page provided by Polar. If you have trouble canceling, email [CONTACT_EMAIL].
 5. After you cancel, you keep access to paid Content until the end of the period you already paid for, and you will not be charged again.
 6. If the price changes, you will be told in advance, and the new price applies from the next renewal.
 
 ## Article 7 (Withdrawal and Refunds)
-1. Refunds follow Polar's refund policy and applicable law, including Korea's Act on Consumer Protection in Electronic Commerce.
-2. If you are within the withdrawal period and conditions set by law, you may request withdrawal and a refund. Where the law limits withdrawal, for example because digital Content has already been used or delivery has begun, a refund may be limited. We will tell you this before you pay.
-3. You can request a refund by emailing [CONTACT_EMAIL] or through Polar's refund process. Refunds go back to the original payment method, and processing time depends on the payment method and Polar's process.
-4. If you cancel, the remaining paid period stays available. Cancelling alone does not automatically refund what you have already paid.
+1. Part of each textbook is available as a free preview. The payment screen shows a "[Free preview]" notice and a checkbox: "I understand that delivery of the textbook (digital content) begins when I open it, and that my right of withdrawal is then limited." For EU consumers it also reads: "I agree that my right of withdrawal ends once access begins."
+2. Once delivery of the textbook (digital content) has begun, that is, once you have opened it, the right of withdrawal is limited. However, we will refund in the following cases:
+   - the notice and free preview above were not provided before payment;
+   - the unused part of a subscription (a divisible product);
+   - the Content is defective or the Service has an outage; or
+   - withdrawal is guaranteed by law.
+3. Refunds follow this Article and applicable law, including Korea's Act on Consumer Protection in Electronic Commerce. If Polar's refund policy conflicts with the law, the law prevails.
+4. You can request a refund by emailing [CONTACT_EMAIL] or through Polar's refund process. Refunds go back to the original payment method, and processing time depends on the payment method and Polar's process.
+5. If you cancel, the remaining paid period stays available. Cancelling alone does not automatically refund what you have already paid.
 
 ## Article 8 (Copyright and Scope of Use of Content)
 1. The copyright and other rights in the Content belong to the Operator.
